@@ -1,6 +1,6 @@
 import AppKit
 import Foundation
-import LaunchGraceCore
+import HoldOnCore
 import UniformTypeIdentifiers
 
 @MainActor
@@ -39,7 +39,7 @@ final class AppViewModel: ObservableObject {
         refreshLoginItems()
     }
 
-    /// 如果用户把 LaunchGrace.app 移动到了新位置（如拖进 /Applications），自动修正 LaunchAgent 路径
+    /// 如果用户把 HoldOn.app 移动到了新位置（如拖进 /Applications），自动修正 LaunchAgent 路径
     private func syncAgentExecutableIfMoved() {
         guard agentManager.isInstalled else { return }
         let currentExec = Self.currentExecutablePath()
@@ -278,7 +278,7 @@ final class AppViewModel: ObservableObject {
 
     func revealLogInFinder() {
         if !FileManager.default.fileExists(atPath: store.logURL.path) {
-            store.appendLog(["[LaunchGrace] 日志文件已创建"])
+            store.appendLog(["[HoldOn] 日志文件已创建"])
         }
         NSWorkspace.shared.activateFileViewerSelecting([store.logURL])
     }

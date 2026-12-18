@@ -117,7 +117,7 @@ public struct LoginItemsBridge: Sendable {
 
         if proc.terminationStatus != 0 {
             if errStr.contains("-1743") || errStr.localizedCaseInsensitiveContains("not authorized") {
-                throw LoginItemsError.scriptFailed("尚未获得「自动化 → System Events」权限，请在系统设置 → 隐私与安全性 → 自动化中允许 LaunchGrace 控制 System Events。")
+                throw LoginItemsError.scriptFailed("尚未获得「自动化 → System Events」权限，请在系统设置 → 隐私与安全性 → 自动化中允许 HoldOn 控制 System Events。")
             }
             throw LoginItemsError.scriptFailed(errStr.isEmpty ? "osascript 执行失败 (exit \(proc.terminationStatus))" : errStr)
         }

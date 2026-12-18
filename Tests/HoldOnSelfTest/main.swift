@@ -1,5 +1,5 @@
 import Foundation
-import LaunchGraceCore
+import HoldOnCore
 
 var passed = 0
 var failed = 0
@@ -15,7 +15,7 @@ func expect(_ condition: @autoclosure () -> Bool, _ message: String) {
 
 func makeTempDir() throws -> URL {
     let dir = FileManager.default.temporaryDirectory
-        .appendingPathComponent("LaunchGraceTests-\(UUID().uuidString)", isDirectory: true)
+        .appendingPathComponent("HoldOnTests-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return dir
 }
@@ -64,12 +64,12 @@ do {
         let tempDir = try makeTempDir()
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
-        let plistURL = tempDir.appendingPathComponent("com.launchgrace.runner.plist")
-        let logURL = tempDir.appendingPathComponent("LaunchGrace.log")
+        let plistURL = tempDir.appendingPathComponent("com.holdon.runner.plist")
+        let logURL = tempDir.appendingPathComponent("HoldOn.log")
         let manager = LaunchAgentManager(plistURL: plistURL, logURL: logURL)
 
         expect(manager.isInstalled == false, "initially not installed")
-        let execPath = "/Applications/LaunchGrace.app/Contents/MacOS/LaunchGrace"
+        let execPath = "/Applications/HoldOn.app/Contents/MacOS/HoldOn"
         try manager.install(executablePath: execPath)
 
         expect(manager.isInstalled == true, "installed after install()")
@@ -101,7 +101,7 @@ do {
 
         let store = ConfigStore(
             configURL: tempDir.appendingPathComponent("config.json"),
-            logURL: tempDir.appendingPathComponent("LaunchGrace.log")
+            logURL: tempDir.appendingPathComponent("HoldOn.log")
         )
         let lines = (1...30).map { "line-\($0)" }
         store.appendLog(lines, maxLines: 10)
@@ -115,5 +115,5 @@ do {
     exit(1)
 }
 
-print("LaunchGraceSelfTest: \(passed) passed, \(failed) failed")
+print("HoldOnSelfTest: \(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

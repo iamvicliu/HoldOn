@@ -7,13 +7,13 @@ public final class ConfigStore: Sendable {
 
     public static let defaultConfigURL: URL = {
         let base = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/LaunchGrace", isDirectory: true)
+            .appendingPathComponent("Library/Application Support/HoldOn", isDirectory: true)
         return base.appendingPathComponent("config.json")
     }()
 
     public static let defaultLogURL: URL = {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Logs/LaunchGrace.log")
+            .appendingPathComponent("Library/Logs/HoldOn.log")
     }()
 
     public init(configURL: URL = ConfigStore.defaultConfigURL, logURL: URL = ConfigStore.defaultLogURL) {

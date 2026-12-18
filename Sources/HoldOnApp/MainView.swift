@@ -1,5 +1,5 @@
 import AppKit
-import LaunchGraceCore
+import HoldOnCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -29,7 +29,7 @@ struct MainView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("这会把延迟列表中的所有应用加回 macOS「系统登录项」，并移除 LaunchGrace 的开机启动配置。")
+            Text("这会把延迟列表中的所有应用加回 macOS「系统登录项」，并移除 HoldOn 的开机启动配置。")
         }
     }
 
@@ -44,7 +44,7 @@ struct MainView: View {
                     .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("LaunchGrace")
+                    Text("HoldOn")
                         .font(.title3.weight(.semibold))
                     Text("开机延迟错峰启动 · 避免系统权限弹窗 · 平时 0 内存常驻")
                         .font(.caption)
@@ -431,7 +431,7 @@ struct MainView: View {
     // MARK: - Footer
     private var footerBar: some View {
         HStack(spacing: 10) {
-            Text("配置存储于 ~/Library/Application Support/LaunchGrace")
+            Text("配置存储于 ~/Library/Application Support/HoldOn")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
 

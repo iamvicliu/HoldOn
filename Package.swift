@@ -2,29 +2,29 @@
 import PackageDescription
 
 let package = Package(
-    name: "LaunchGrace",
+    name: "HoldOn",
     defaultLocalization: "zh-Hans",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .library(name: "LaunchGraceCore", targets: ["LaunchGraceCore"]),
-        .executable(name: "LaunchGrace", targets: ["LaunchGraceApp"])
+        .library(name: "HoldOnCore", targets: ["HoldOnCore"]),
+        .executable(name: "HoldOn", targets: ["HoldOnApp"])
     ],
     targets: [
         .target(
-            name: "LaunchGraceCore",
-            path: "Sources/LaunchGraceCore"
+            name: "HoldOnCore",
+            path: "Sources/HoldOnCore"
         ),
         .executableTarget(
-            name: "LaunchGraceApp",
-            dependencies: ["LaunchGraceCore"],
-            path: "Sources/LaunchGraceApp"
+            name: "HoldOnApp",
+            dependencies: ["HoldOnCore"],
+            path: "Sources/HoldOnApp"
         ),
         .executableTarget(
-            name: "LaunchGraceSelfTest",
-            dependencies: ["LaunchGraceCore"],
-            path: "Tests/LaunchGraceSelfTest"
+            name: "HoldOnSelfTest",
+            dependencies: ["HoldOnCore"],
+            path: "Tests/HoldOnSelfTest"
         )
     ]
 )

@@ -2,9 +2,9 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_NAME="LaunchGrace"
+APP_NAME="HoldOn"
 VERSION="1.0.0"
-BUNDLE_ID="com.launchgrace.app"
+BUNDLE_ID="com.holdon.app"
 DIST_DIR="$ROOT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
 SIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
@@ -21,7 +21,7 @@ if swift build --build-system native --show-bin-path >/dev/null 2>&1; then
 fi
 
 echo "==> 1. Running self-tests..."
-swift run "${BUILD_SYS_ARGS[@]}" LaunchGraceSelfTest
+swift run "${BUILD_SYS_ARGS[@]}" HoldOnSelfTest
 
 echo "==> 2. Building release binary..."
 swift build -c release "${BUILD_SYS_ARGS[@]}"
@@ -74,7 +74,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>LaunchGrace 需要访问 System Events 以读取和管理你的 macOS 系统登录项，方便一键将应用移入延迟启动或移回系统登录项。</string>
+    <string>HoldOn 需要访问 System Events 以读取和管理你的 macOS 系统登录项，方便一键将应用移入延迟启动或移回系统登录项。</string>
 </dict>
 </plist>
 PLIST

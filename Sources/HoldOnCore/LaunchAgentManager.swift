@@ -1,8 +1,8 @@
 import Foundation
 
-/// 管理 ~/Library/LaunchAgents/com.launchgrace.runner.plist 的安装、检测与卸载
+/// 管理 ~/Library/LaunchAgents/com.holdon.runner.plist 的安装、检测与卸载
 public struct LaunchAgentManager: Sendable {
-    public static let label = "com.launchgrace.runner"
+    public static let label = "com.holdon.runner"
 
     public let plistURL: URL
     public let logURL: URL
