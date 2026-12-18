@@ -107,12 +107,32 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    /// 过滤掉已经在延迟列表里的系统登录项，用于右栏展示
-    var availableLoginItems: [SystemLoginItem] {
-        let existingPaths = Set(config.items.map(\.normalizedPath))
-        return loginItems.filter { item in
-            let p = item.normalizedPath
-            return p.isEmpty || !existingPaths.contains(p)
+    /// 判断某个系统登录项是否已经存在于延迟启动列表中
+    func isAlreadyInDelayedList(_ item: SystemLoginItem) -> Bool {
+        let p = item.normalizedPath
+        guard !p.isEmpty else { return false }
+        return config.items.contains { $0.normalizedPath == p }
+    }
+
+    /// 仅从 macOS 系统登录项移除重复项（保留左侧延迟启动列表中的条目）
+    func removeDuplicateFromLoginItems(_ item: SystemLoginItem) {
+        guard !busyLoginItemIDs.contains(item.id) else { return }
+        busyLoginItemIDs.insert(item.id)
+        let bridge = self.loginBridge
+        Task.detached(priority: .userInitiated) {
+            do {
+                try bridge.removeLoginItem(name: item.name, path: item.path)
+                await MainActor.run {
+                    self.busyLoginItemIDs.remove(item.id)
+                    self.loginItems.removeAll { $0.id == item.id }
+                    self.statusBanner = "已从系统登录项移除重复项「\(item.name)」"
+                }
+            } catch {
+                await MainActor.run {
+                    self.busyLoginItemIDs.remove(item.id)
+                    self.errorBanner = "移除失败：\(error.localizedDescription)"
+                }
+            }
         }
     }
 

@@ -504,7 +504,7 @@ struct MainView: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(HoldOnTheme.inkPrimary)
 
-                Text("\(viewModel.availableLoginItems.count)")
+                Text("\(viewModel.loginItems.count)")
                     .font(.system(size: 11, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(HoldOnTheme.inkSecondary)
@@ -560,12 +560,12 @@ struct MainView: View {
                 ProgressView("读取系统登录项...")
                     .controlSize(.small)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if viewModel.availableLoginItems.isEmpty {
+            } else if viewModel.loginItems.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "checkmark.circle")
                         .font(.system(size: 24, weight: .light))
                         .foregroundStyle(HoldOnTheme.inkIdle)
-                    Text("没有更多可移入的系统登录项")
+                    Text("暂无系统登录项")
                         .font(.system(size: 12))
                         .foregroundStyle(HoldOnTheme.inkSecondary)
                 }
@@ -573,9 +573,9 @@ struct MainView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(Array(viewModel.availableLoginItems.enumerated()), id: \.element.id) { index, item in
+                        ForEach(Array(viewModel.loginItems.enumerated()), id: \.element.id) { index, item in
                             loginItemRow(item: item)
-                            if index < viewModel.availableLoginItems.count - 1 {
+                            if index < viewModel.loginItems.count - 1 {
                                 Rectangle()
                                     .fill(HoldOnTheme.borderSubtle)
                                     .frame(height: 1)
@@ -597,27 +597,44 @@ struct MainView: View {
     private func loginItemRow(item: SystemLoginItem) -> some View {
         let isHovered = viewModel.hoveredLoginID == item.id
         let isBusy = viewModel.busyLoginItemIDs.contains(item.id)
+        let isDuplicate = viewModel.isAlreadyInDelayedList(item)
         return HStack(spacing: 9) {
             Image(nsImage: AppIconCache.shared.icon(forPath: item.normalizedPath))
                 .resizable()
                 .frame(width: 22, height: 22)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(HoldOnTheme.inkPrimary)
                     .lineLimit(1)
-                if item.isSetappApp {
-                    HoldOnBadge(text: "Setapp", fg: HoldOnTheme.stateLatestFg, bg: HoldOnTheme.stateLatestBg)
+                if item.isSetappApp || isDuplicate {
+                    HStack(spacing: 4) {
+                        if isDuplicate {
+                            HoldOnBadge(text: "重复·已在延迟列表", fg: HoldOnTheme.stateWarnFg, bg: HoldOnTheme.stateWarnBg)
+                        }
+                        if item.isSetappApp {
+                            HoldOnBadge(text: "Setapp", fg: HoldOnTheme.stateLatestFg, bg: HoldOnTheme.stateLatestBg)
+                        }
+                    }
                 }
             }
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
-            Button(isBusy ? "处理中…" : "移入延迟") {
-                viewModel.migrateFromLoginItem(item)
+            if isDuplicate {
+                Button(isBusy ? "处理中…" : "从系统移除") {
+                    viewModel.removeDuplicateFromLoginItems(item)
+                }
+                .buttonStyle(HoldOnSecondaryButtonStyle(compact: true))
+                .disabled(isBusy)
+                .help("该应用已在延迟启动列表中，点击仅从 macOS 系统登录项移除以避免重复启动")
+            } else {
+                Button(isBusy ? "处理中…" : "移入延迟") {
+                    viewModel.migrateFromLoginItem(item)
+                }
+                .buttonStyle(HoldOnSecondaryButtonStyle(compact: true))
+                .disabled(isBusy)
             }
-            .buttonStyle(HoldOnSecondaryButtonStyle(compact: true))
-            .disabled(isBusy)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8.5)
