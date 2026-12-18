@@ -1,0 +1,9 @@
+.DS_Store
+.build/
+.swiftpm/
+dist/
+*.dmg
+*.icns
+*.iconset/
+DerivedData/
+xcuserdata/
