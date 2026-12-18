@@ -46,15 +46,15 @@ func renderIcon(size: CGFloat) -> Data? {
     let radius = rect.width * 0.225
     let bgPath = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
 
-    // 渐变底座（靛蓝 -> 深湖蓝）
+    // 极简工程风深黑渐变底座（#1D1D20 -> #070709）
     let gradient = NSGradient(
-        starting: NSColor(calibratedRed: 0.16, green: 0.44, blue: 0.96, alpha: 1.0),
-        ending: NSColor(calibratedRed: 0.08, green: 0.21, blue: 0.56, alpha: 1.0)
+        starting: NSColor(calibratedRed: 0.115, green: 0.115, blue: 0.128, alpha: 1.0),
+        ending: NSColor(calibratedRed: 0.028, green: 0.028, blue: 0.036, alpha: 1.0)
     )
-    gradient?.draw(in: bgPath, angle: -60)
+    gradient?.draw(in: bgPath, angle: -90)
 
-    // 微弱内描边提升质感
-    NSColor.white.withAlphaComponent(0.18).setStroke()
+    // 1px 微妙内边缘高光提升质感
+    NSColor.white.withAlphaComponent(0.14).setStroke()
     bgPath.lineWidth = max(1, size * 0.012)
     bgPath.stroke()
 

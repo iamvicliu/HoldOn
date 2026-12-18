@@ -3,8 +3,14 @@ import Foundation
 import HoldOnCore
 import UniformTypeIdentifiers
 
+enum HoldOnTab: String, CaseIterable {
+    case queue = "启动管理"
+    case logs = "运行日志"
+}
+
 @MainActor
 final class AppViewModel: ObservableObject {
+    @Published var activeTab: HoldOnTab = .queue
     @Published var config: AppConfig
     @Published var loginItems: [SystemLoginItem] = []
     @Published var loginItemsError: String?
@@ -15,9 +21,10 @@ final class AppViewModel: ObservableObject {
     @Published var statusBanner: String?
     @Published var errorBanner: String?
     @Published var logText: String = ""
-    @Published var showLogSheet = false
     @Published var showRestoreConfirm = false
     @Published var isDropTargeted = false
+    @Published var hoveredDelayedID: UUID?
+    @Published var hoveredLoginID: String?
 
     private let store: ConfigStore
     private let agentManager: LaunchAgentManager

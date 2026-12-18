@@ -8,17 +8,29 @@ struct MainView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            headerSection
-            Divider()
+            topHeaderBar
+            Rectangle()
+                .fill(HoldOnTheme.borderSubtle)
+                .frame(height: 1)
+
             bannerSection
-            mainSplitContent
-            Divider()
+
+            Group {
+                switch viewModel.activeTab {
+                case .queue:
+                    queueWorkspace
+                case .logs:
+                    logsWorkspace
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            Rectangle()
+                .fill(HoldOnTheme.borderSubtle)
+                .frame(height: 1)
             footerBar
         }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .sheet(isPresented: $viewModel.showLogSheet) {
-            logSheetView
-        }
+        .background(HoldOnTheme.bgPage)
         .confirmationDialog(
             "确定要全部还原并停用服务吗？",
             isPresented: $viewModel.showRestoreConfirm,
@@ -33,213 +45,344 @@ struct MainView: View {
         }
     }
 
-    // MARK: - Top Control Header
-    private var headerSection: some View {
-        VStack(spacing: 12) {
-            HStack(alignment: .center, spacing: 14) {
-                Image(systemName: "clock.arrow.circlepath")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(.tint)
-                    .frame(width: 40, height: 40)
-                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("HoldOn")
-                        .font(.title3.weight(.semibold))
-                    Text("开机延迟错峰启动 · 避免系统权限弹窗 · 平时 0 内存常驻")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+    // MARK: - 54pt Single-Row Minimalist Header
+    private var topHeaderBar: some View {
+        HStack(spacing: 16) {
+            // Left: Brand
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                        .fill(HoldOnTheme.inkBlack)
+                        .frame(width: 22, height: 22)
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(HoldOnTheme.inkInverse)
                 }
-
-                Spacer()
-
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(viewModel.isAgentInstalled ? Color.green : Color.secondary.opacity(0.4))
-                        .frame(width: 8, height: 8)
-                    Text(viewModel.isAgentInstalled ? "开机服务已启用" : "开机服务未启用")
-                        .font(.subheadline.weight(.medium))
-                    Toggle("", isOn: Binding(
-                        get: { viewModel.isAgentInstalled },
-                        set: { viewModel.setAgentEnabled($0) }
-                    ))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                Text("HoldOn")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(HoldOnTheme.inkPrimary)
+                    .tracking(-0.2)
             }
 
-            HStack(spacing: 20) {
-                HStack(spacing: 6) {
-                    Text("开机后等待")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Stepper(
-                        value: Binding(
-                            get: { Int(viewModel.config.initialDelaySeconds.rounded()) },
-                            set: {
-                                viewModel.config.initialDelaySeconds = Double($0)
-                                viewModel.persistConfig()
+            Spacer(minLength: 12)
+
+            // Center: Segmented Capsule Nav
+            HStack(spacing: 3) {
+                ForEach(HoldOnTab.allCases, id: \.self) { tab in
+                    let isActive = viewModel.activeTab == tab
+                    Button {
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            viewModel.activeTab = tab
+                            if tab == .logs {
+                                viewModel.reloadLog()
                             }
-                        ),
-                        in: 0...120,
-                        step: 1
-                    ) {
-                        Text("\(Int(viewModel.config.initialDelaySeconds.rounded())) 秒")
-                            .monospacedDigit()
-                            .frame(minWidth: 42, alignment: .trailing)
-                    }
-                }
-
-                Divider().frame(height: 16)
-
-                HStack(spacing: 6) {
-                    Text("应用间隔")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Stepper(
-                        value: Binding(
-                            get: { viewModel.config.intervalSeconds },
-                            set: {
-                                viewModel.config.intervalSeconds = (Double($0) * 10).rounded() / 10
-                                viewModel.persistConfig()
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(tab.rawValue)
+                                .font(.system(size: 12, weight: isActive ? .medium : .regular))
+                                .foregroundStyle(isActive ? HoldOnTheme.inkBlack : HoldOnTheme.inkSecondary)
+                            if tab == .queue && !viewModel.config.items.isEmpty {
+                                Text("\(viewModel.config.items.count)")
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .monospacedDigit()
+                                    .foregroundStyle(isActive ? HoldOnTheme.inkSecondary : HoldOnTheme.inkMuted)
                             }
-                        ),
-                        in: 0...10,
-                        step: 0.2
-                    ) {
-                        Text(String(format: "%.1f 秒", viewModel.config.intervalSeconds))
-                            .monospacedDigit()
-                            .frame(minWidth: 44, alignment: .trailing)
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(height: 26)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(isActive ? HoldOnTheme.bgPage : Color.clear)
+                        )
                     }
+                    .buttonStyle(.plain)
                 }
-
-                Divider().frame(height: 16)
-
-                Toggle("后台静默打开（不抢焦点）", isOn: Binding(
-                    get: { viewModel.config.launchInBackground },
-                    set: {
-                        viewModel.config.launchInBackground = $0
-                        viewModel.persistConfig()
-                    }
-                ))
-                .font(.subheadline)
-
-                Spacer()
             }
+            .padding(3.5)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(HoldOnTheme.bgTrack)
+            )
+
+            Spacer(minLength: 12)
+
+            // Right: Status Pill (App Mana style)
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(viewModel.isAgentInstalled ? HoldOnTheme.stateGreenFg : HoldOnTheme.inkIdle)
+                    .frame(width: 6, height: 6)
+                Text(viewModel.isAgentInstalled ? "开机服务已启用" : "开机服务未启用")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(HoldOnTheme.inkPrimary)
+                    .lineLimit(1)
+                Button(viewModel.isAgentInstalled ? "停用" : "启用") {
+                    viewModel.setAgentEnabled(!viewModel.isAgentInstalled)
+                }
+                .buttonStyle(HoldOnPillActionButtonStyle())
+            }
+            .padding(.leading, 11)
+            .padding(.trailing, 4)
+            .frame(height: 28)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(HoldOnTheme.bgTrack)
+            )
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 20)
+        .frame(height: 54)
+        .background(HoldOnTheme.bgHeader)
     }
 
-    // MARK: - Status / Error Banner
+    // MARK: - Inline Feedback Banner
     @ViewBuilder
     private var bannerSection: some View {
         if let err = viewModel.errorBanner {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .font(.system(size: 12))
+                    .foregroundStyle(HoldOnTheme.stateRedFg)
                 Text(err)
-                    .font(.caption)
+                    .font(.system(size: 12))
+                    .foregroundStyle(HoldOnTheme.stateRedFg)
                     .lineLimit(2)
                 Spacer()
                 Button("关闭") { viewModel.errorBanner = nil }
-                    .buttonStyle(.borderless)
-                    .font(.caption)
+                    .buttonStyle(HoldOnGhostButtonStyle())
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(Color.orange.opacity(0.12))
+            .background(
+                RoundedRectangle(cornerRadius: HoldOnTheme.radiusStrip, style: .continuous)
+                    .fill(HoldOnTheme.stateRedBg)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: HoldOnTheme.radiusStrip, style: .continuous)
+                            .stroke(HoldOnTheme.stateRedFg.opacity(0.22), lineWidth: 1)
+                    )
+            )
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
         } else if let msg = viewModel.statusBanner {
             HStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                Circle()
+                    .fill(HoldOnTheme.stateGreenFg)
+                    .frame(width: 6, height: 6)
                 Text(msg)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(HoldOnTheme.stateGreenFg)
                     .lineLimit(1)
                 Spacer()
                 Button("关闭") { viewModel.statusBanner = nil }
-                    .buttonStyle(.borderless)
-                    .font(.caption)
+                    .buttonStyle(HoldOnGhostButtonStyle())
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-            .background(Color.green.opacity(0.08))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: HoldOnTheme.radiusStrip, style: .continuous)
+                    .fill(HoldOnTheme.stateGreenBg)
+            )
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
         }
     }
 
-    // MARK: - Main Dual Pane
-    private var mainSplitContent: some View {
-        HStack(spacing: 0) {
-            delayedListPane
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Divider()
-            systemLoginItemsPane
-                .frame(width: 340)
-                .frame(maxHeight: .infinity)
+    // MARK: - Queue Workspace
+    private var queueWorkspace: some View {
+        VStack(spacing: 16) {
+            timingStrip
+
+            HStack(alignment: .top, spacing: 16) {
+                delayedListCard
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                systemLoginItemsCard
+                    .frame(width: 316)
+                    .frame(maxHeight: .infinity)
+            }
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
     }
 
-    private var delayedListPane: some View {
-        VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("延迟启动列表（\(viewModel.config.items.count)）")
-                        .font(.headline)
-                    if !viewModel.config.items.isEmpty {
-                        Text("按从上到下顺序依次启动，可拖拽调整顺序")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                Spacer()
-                Button {
-                    viewModel.addAppsViaOpenPanel()
-                } label: {
-                    Label("添加应用", systemImage: "plus")
+    // MARK: - Compact Timing Strategy Strip
+    private var timingStrip: some View {
+        HStack(spacing: 16) {
+            HStack(spacing: 8) {
+                Text("开机后等待")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(HoldOnTheme.inkSecondary)
+                Stepper(
+                    value: Binding(
+                        get: { Int(viewModel.config.initialDelaySeconds.rounded()) },
+                        set: {
+                            viewModel.config.initialDelaySeconds = Double($0)
+                            viewModel.persistConfig()
+                        }
+                    ),
+                    in: 0...120,
+                    step: 1
+                ) {
+                    Text("\(Int(viewModel.config.initialDelaySeconds.rounded())) 秒")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(HoldOnTheme.inkPrimary)
+                        .monospacedDigit()
+                        .frame(minWidth: 38, alignment: .trailing)
                 }
                 .controlSize(.small)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
 
-            Divider()
+            Rectangle()
+                .fill(HoldOnTheme.borderCard)
+                .frame(width: 1, height: 14)
 
+            HStack(spacing: 8) {
+                Text("应用间隔")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(HoldOnTheme.inkSecondary)
+                Stepper(
+                    value: Binding(
+                        get: { viewModel.config.intervalSeconds },
+                        set: {
+                            viewModel.config.intervalSeconds = (Double($0) * 10).rounded() / 10
+                            viewModel.persistConfig()
+                        }
+                    ),
+                    in: 0...10,
+                    step: 0.2
+                ) {
+                    Text(String(format: "%.1f 秒", viewModel.config.intervalSeconds))
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(HoldOnTheme.inkPrimary)
+                        .monospacedDigit()
+                        .frame(minWidth: 42, alignment: .trailing)
+                }
+                .controlSize(.small)
+            }
+
+            Rectangle()
+                .fill(HoldOnTheme.borderCard)
+                .frame(width: 1, height: 14)
+
+            Toggle(isOn: Binding(
+                get: { viewModel.config.launchInBackground },
+                set: {
+                    viewModel.config.launchInBackground = $0
+                    viewModel.persistConfig()
+                }
+            )) {
+                Text("后台静默打开（不抢焦点）")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(HoldOnTheme.inkPrimary)
+            }
+            .toggleStyle(.checkbox)
+            .controlSize(.small)
+
+            Spacer()
+
+            Text("平时 0 内存常驻")
+                .font(.system(size: 11.5))
+                .foregroundStyle(HoldOnTheme.inkMuted)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 42)
+        .background(
+            RoundedRectangle(cornerRadius: HoldOnTheme.radiusStrip, style: .continuous)
+                .fill(HoldOnTheme.bgHeader)
+                .overlay(
+                    RoundedRectangle(cornerRadius: HoldOnTheme.radiusStrip, style: .continuous)
+                        .stroke(HoldOnTheme.borderCard, lineWidth: 1)
+                )
+        )
+    }
+
+    // MARK: - Left Card: Delayed Launch List
+    private var delayedListCard: some View {
+        VStack(spacing: 0) {
+            // Card Header
+            HStack(spacing: 8) {
+                Text("延迟启动列表")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(HoldOnTheme.inkPrimary)
+
+                Text("\(viewModel.config.items.count)")
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(HoldOnTheme.inkSecondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(HoldOnTheme.bgTrack)
+                    )
+
+                if !viewModel.config.items.isEmpty {
+                    Text("· 按序依次启动")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(HoldOnTheme.inkMuted)
+                }
+
+                Spacer()
+
+                Button {
+                    viewModel.addAppsViaOpenPanel()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("添加应用")
+                    }
+                }
+                .buttonStyle(HoldOnPrimaryButtonStyle(compact: true))
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .background(HoldOnTheme.bgHeader)
+
+            Rectangle()
+                .fill(HoldOnTheme.borderSubtle)
+                .frame(height: 1)
+
+            // Card Body
             if viewModel.config.items.isEmpty {
                 VStack(spacing: 10) {
                     Image(systemName: "tray.and.arrow.down")
-                        .font(.system(size: 32))
-                        .foregroundStyle(.tertiary)
+                        .font(.system(size: 26, weight: .light))
+                        .foregroundStyle(HoldOnTheme.inkIdle)
                     Text("还没有添加延迟启动的应用")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    Text("可以从右侧「系统登录项」一键移入，或直接把 .app 拖到这里")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(HoldOnTheme.inkPrimary)
+                    Text("从右侧「系统登录项」一键移入，或直接把 .app 拖到这里")
+                        .font(.system(size: 12))
+                        .foregroundStyle(HoldOnTheme.inkSecondary)
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding()
+                .padding(24)
             } else {
-                List {
-                    ForEach(Array(viewModel.config.items.enumerated()), id: \.element.id) { index, item in
-                        delayedItemRow(item: item, index: index, total: viewModel.config.items.count)
-                    }
-                    .onMove { source, destination in
-                        viewModel.moveItems(fromOffsets: source, toOffset: destination)
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(viewModel.config.items.enumerated()), id: \.element.id) { index, item in
+                            delayedItemRow(item: item, index: index, total: viewModel.config.items.count)
+                            if index < viewModel.config.items.count - 1 {
+                                Rectangle()
+                                    .fill(HoldOnTheme.borderSubtle)
+                                    .frame(height: 1)
+                                    .padding(.leading, 14)
+                            }
+                        }
                     }
                 }
-                .listStyle(.inset)
             }
         }
+        .background(HoldOnTheme.bgPage)
+        .clipShape(RoundedRectangle(cornerRadius: HoldOnTheme.radiusCard, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6]))
-                .padding(6)
-                .opacity(viewModel.isDropTargeted ? 1 : 0)
+            RoundedRectangle(cornerRadius: HoldOnTheme.radiusCard, style: .continuous)
+                .stroke(
+                    viewModel.isDropTargeted ? HoldOnTheme.borderDropActive : HoldOnTheme.borderCard,
+                    style: viewModel.isDropTargeted
+                        ? StrokeStyle(lineWidth: 1.5, dash: [5])
+                        : StrokeStyle(lineWidth: 1)
+                )
         )
         .onDrop(of: [.fileURL], isTargeted: $viewModel.isDropTargeted) { providers in
             handleDrop(providers: providers)
@@ -247,55 +390,56 @@ struct MainView: View {
     }
 
     private func delayedItemRow(item: DelayedAppItem, index: Int, total: Int) -> some View {
-        HStack(spacing: 10) {
+        let isHovered = viewModel.hoveredDelayedID == item.id
+        return HStack(spacing: 10) {
+            Text(String(format: "%02d", index + 1))
+                .font(.system(size: 11, weight: .regular, design: .monospaced))
+                .foregroundStyle(HoldOnTheme.inkMuted)
+                .frame(width: 20, alignment: .leading)
+
             Toggle("", isOn: Binding(
                 get: { item.enabled },
                 set: { _ in viewModel.toggleItemEnabled(item) }
             ))
             .labelsHidden()
             .toggleStyle(.checkbox)
+            .controlSize(.small)
 
             Image(nsImage: AppIconCache.shared.icon(forPath: item.normalizedPath))
                 .resizable()
-                .frame(width: 28, height: 28)
-                .opacity(item.enabled ? 1 : 0.45)
+                .frame(width: 26, height: 26)
+                .opacity(item.enabled ? 1 : 0.4)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(item.name)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(item.enabled ? .primary : .secondary)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(item.enabled ? HoldOnTheme.inkPrimary : HoldOnTheme.inkMuted)
+                        .lineLimit(1)
+
                     if item.normalizedPath.contains("/Applications/Setapp/") {
-                        Text("Setapp")
-                            .font(.caption2.weight(.medium))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Color.accentColor.opacity(0.14), in: Capsule())
-                            .foregroundStyle(.tint)
+                        HoldOnBadge(text: "Setapp", fg: HoldOnTheme.stateLatestFg, bg: HoldOnTheme.stateLatestBg)
+                    }
+                    if !item.enabled {
+                        HoldOnBadge(text: "已暂停", fg: HoldOnTheme.inkSecondary, bg: HoldOnTheme.bgTrack)
                     }
                     if !FileManager.default.fileExists(atPath: item.normalizedPath) {
-                        Text("文件缺失")
-                            .font(.caption2)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Color.red.opacity(0.15), in: Capsule())
-                            .foregroundStyle(.red)
+                        HoldOnBadge(text: "文件缺失", fg: HoldOnTheme.stateRedFg, bg: HoldOnTheme.stateRedBg)
                     }
                 }
                 Text(item.normalizedPath)
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(HoldOnTheme.inkMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
-            Spacer()
-
-            HStack(spacing: 8) {
+            HStack(spacing: 4) {
                 Button("移回") {
                     viewModel.restoreToLoginItem(item)
                 }
-                .controlSize(.small)
+                .buttonStyle(HoldOnGhostButtonStyle())
                 .help("移回 macOS 系统登录项")
 
                 Menu {
@@ -329,9 +473,14 @@ struct MainView: View {
                         Label("从延迟列表移除", systemImage: "trash")
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.system(size: 14))
-                        .foregroundStyle(.secondary)
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(HoldOnTheme.inkSecondary)
+                        .frame(width: 24, height: 24)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(isHovered ? HoldOnTheme.bgTrack : Color.clear)
+                        )
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
@@ -339,49 +488,73 @@ struct MainView: View {
                 .help("更多操作")
             }
         }
-        .padding(.vertical, 3)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(isHovered ? HoldOnTheme.bgRowHover : HoldOnTheme.bgPage)
+        .onHover { hovering in
+            viewModel.hoveredDelayedID = hovering ? item.id : (viewModel.hoveredDelayedID == item.id ? nil : viewModel.hoveredDelayedID)
+        }
     }
 
-    private var systemLoginItemsPane: some View {
+    // MARK: - Right Card: macOS Login Items
+    private var systemLoginItemsCard: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("系统登录项（\(viewModel.availableLoginItems.count)）")
-                    .font(.headline)
+            HStack(spacing: 8) {
+                Text("系统登录项")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(HoldOnTheme.inkPrimary)
+
+                Text("\(viewModel.availableLoginItems.count)")
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(HoldOnTheme.inkSecondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(HoldOnTheme.bgTrack)
+                    )
+
                 Spacer()
+
                 if viewModel.isLoadingLoginItems && !viewModel.loginItems.isEmpty {
                     ProgressView()
                         .controlSize(.mini)
-                        .padding(.trailing, 4)
                 }
+
                 Button {
                     viewModel.refreshLoginItems()
                 } label: {
                     Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11.5, weight: .medium))
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(HoldOnGhostButtonStyle())
                 .disabled(viewModel.isLoadingLoginItems)
                 .help("刷新系统登录项")
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .frame(height: 44)
+            .background(HoldOnTheme.bgHeader)
 
-            Divider()
+            Rectangle()
+                .fill(HoldOnTheme.borderSubtle)
+                .frame(height: 1)
 
             if let err = viewModel.loginItemsError {
                 VStack(spacing: 10) {
                     Image(systemName: "lock.shield")
-                        .font(.system(size: 28))
-                        .foregroundStyle(.orange)
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundStyle(HoldOnTheme.stateWarnFg)
                     Text(err)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12))
+                        .foregroundStyle(HoldOnTheme.inkSecondary)
                         .multilineTextAlignment(.center)
                     Button("打开隐私与安全性设置") {
                         viewModel.openAutomationPrivacySettings()
                     }
-                    .controlSize(.small)
+                    .buttonStyle(HoldOnSecondaryButtonStyle(compact: true))
                 }
-                .padding()
+                .padding(20)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if viewModel.isLoadingLoginItems && viewModel.loginItems.isEmpty {
                 ProgressView("读取系统登录项...")
@@ -389,116 +562,157 @@ struct MainView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if viewModel.availableLoginItems.isEmpty {
                 VStack(spacing: 8) {
-                    Image(systemName: "checkmark.seal")
-                        .font(.system(size: 28))
-                        .foregroundStyle(.tertiary)
+                    Image(systemName: "checkmark.circle")
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundStyle(HoldOnTheme.inkIdle)
                     Text("没有更多可移入的系统登录项")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12))
+                        .foregroundStyle(HoldOnTheme.inkSecondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(viewModel.availableLoginItems) { item in
-                    HStack(spacing: 8) {
-                        Image(nsImage: AppIconCache.shared.icon(forPath: item.normalizedPath))
-                            .resizable()
-                            .frame(width: 24, height: 24)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(item.name)
-                                .font(.subheadline.weight(.medium))
-                                .lineLimit(1)
-                            if item.isSetappApp {
-                                Text("Setapp")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(viewModel.availableLoginItems.enumerated()), id: \.element.id) { index, item in
+                            loginItemRow(item: item)
+                            if index < viewModel.availableLoginItems.count - 1 {
+                                Rectangle()
+                                    .fill(HoldOnTheme.borderSubtle)
+                                    .frame(height: 1)
+                                    .padding(.leading, 14)
                             }
                         }
-                        Spacer()
-                        Button(viewModel.busyLoginItemIDs.contains(item.id) ? "处理中..." : "移入延迟") {
-                            viewModel.migrateFromLoginItem(item)
-                        }
-                        .controlSize(.small)
-                        .disabled(viewModel.busyLoginItemIDs.contains(item.id))
                     }
-                    .padding(.vertical, 2)
                 }
-                .listStyle(.inset)
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.45))
+        .background(HoldOnTheme.bgPage)
+        .clipShape(RoundedRectangle(cornerRadius: HoldOnTheme.radiusCard, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: HoldOnTheme.radiusCard, style: .continuous)
+                .stroke(HoldOnTheme.borderCard, lineWidth: 1)
+        )
     }
 
-    // MARK: - Footer
+    private func loginItemRow(item: SystemLoginItem) -> some View {
+        let isHovered = viewModel.hoveredLoginID == item.id
+        let isBusy = viewModel.busyLoginItemIDs.contains(item.id)
+        return HStack(spacing: 9) {
+            Image(nsImage: AppIconCache.shared.icon(forPath: item.normalizedPath))
+                .resizable()
+                .frame(width: 22, height: 22)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(HoldOnTheme.inkPrimary)
+                    .lineLimit(1)
+                if item.isSetappApp {
+                    HoldOnBadge(text: "Setapp", fg: HoldOnTheme.stateLatestFg, bg: HoldOnTheme.stateLatestBg)
+                }
+            }
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+
+            Button(isBusy ? "处理中…" : "移入延迟") {
+                viewModel.migrateFromLoginItem(item)
+            }
+            .buttonStyle(HoldOnSecondaryButtonStyle(compact: true))
+            .disabled(isBusy)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8.5)
+        .background(isHovered ? HoldOnTheme.bgRowHover : HoldOnTheme.bgPage)
+        .onHover { hovering in
+            viewModel.hoveredLoginID = hovering ? item.id : (viewModel.hoveredLoginID == item.id ? nil : viewModel.hoveredLoginID)
+        }
+    }
+
+    // MARK: - Embedded Logs Workspace
+    private var logsWorkspace: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Text("运行日志")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(HoldOnTheme.inkPrimary)
+                    Text("自动保留最近 250 行")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(HoldOnTheme.inkMuted)
+                    Spacer()
+                    Button("在 Finder 中显示") {
+                        viewModel.revealLogInFinder()
+                    }
+                    .buttonStyle(HoldOnSecondaryButtonStyle(compact: true))
+                    Button("刷新") {
+                        viewModel.reloadLog()
+                    }
+                    .buttonStyle(HoldOnSecondaryButtonStyle(compact: true))
+                    Button("清空") {
+                        viewModel.clearLog()
+                    }
+                    .buttonStyle(HoldOnGhostButtonStyle())
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .background(HoldOnTheme.bgHeader)
+
+                Rectangle()
+                    .fill(HoldOnTheme.borderSubtle)
+                    .frame(height: 1)
+
+                ScrollView {
+                    Text(viewModel.logText.isEmpty ? "暂无运行日志。开机重启或点击下方「立即测试」后将在此显示。" : viewModel.logText)
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(viewModel.logText.isEmpty ? HoldOnTheme.inkSecondary : HoldOnTheme.inkPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .padding(16)
+                }
+            }
+            .background(HoldOnTheme.bgPage)
+            .clipShape(RoundedRectangle(cornerRadius: HoldOnTheme.radiusCard, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: HoldOnTheme.radiusCard, style: .continuous)
+                    .stroke(HoldOnTheme.borderCard, lineWidth: 1)
+            )
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+    }
+
+    // MARK: - Minimalist Footer Bar
     private var footerBar: some View {
         HStack(spacing: 10) {
-            Text("配置存储于 ~/Library/Application Support/HoldOn")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+            Text("~/Library/Application Support/HoldOn")
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(HoldOnTheme.inkMuted)
 
             Spacer()
 
-            Button("查看日志") {
-                viewModel.reloadLog()
-                viewModel.showLogSheet = true
+            Button("全部还原") {
+                viewModel.showRestoreConfirm = true
             }
-            .controlSize(.small)
+            .buttonStyle(HoldOnGhostButtonStyle())
+            .disabled(viewModel.config.items.isEmpty && !viewModel.isAgentInstalled)
 
             Button {
                 viewModel.runTestNow()
             } label: {
                 if viewModel.isRunningTest {
-                    ProgressView().controlSize(.mini)
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.mini)
+                        Text("测试中…")
+                    }
                 } else {
                     Text("立即测试")
                 }
             }
-            .controlSize(.small)
+            .buttonStyle(HoldOnSecondaryButtonStyle())
             .disabled(viewModel.isRunningTest || viewModel.config.items.isEmpty)
-
-            Button("全部还原") {
-                viewModel.showRestoreConfirm = true
-            }
-            .controlSize(.small)
-            .disabled(viewModel.config.items.isEmpty && !viewModel.isAgentInstalled)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-    }
-
-    // MARK: - Log Sheet
-    private var logSheetView: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("运行日志")
-                    .font(.headline)
-                Spacer()
-                Button("在 Finder 中显示") {
-                    viewModel.revealLogInFinder()
-                }
-                .controlSize(.small)
-                Button("清空") {
-                    viewModel.clearLog()
-                }
-                .controlSize(.small)
-                Button("完成") {
-                    viewModel.showLogSheet = false
-                }
-                .keyboardShortcut(.defaultAction)
-                .controlSize(.small)
-            }
-            .padding()
-
-            Divider()
-
-            ScrollView {
-                Text(viewModel.logText.isEmpty ? "暂无运行日志。开机重启或点击「立即测试」后将在此显示。" : viewModel.logText)
-                    .font(.system(.caption, design: .monospaced))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                    .padding()
-            }
-        }
-        .frame(width: 620, height: 380)
+        .padding(.horizontal, 20)
+        .frame(height: 44)
+        .background(HoldOnTheme.bgHeader)
     }
 
     private func handleDrop(providers: [NSItemProvider]) -> Bool {
